@@ -1,0 +1,42 @@
+services:
+  trex:
+    build:
+      dockerfile: Dockerfile
+    container_name: trex
+    command: ["ddtrace-run", "flask", "run", "--host=0.0.0.0", "--port=8888"]
+    ports:
+      - "8888:8888"
+    environment:
+      - FLASK_APP=app.py
+      - DD_ENV="dev"
+      - DD_SERVICE="trex"
+      - DD_VERSION="1.0.0"
+      - DD_LOGS_INJECTION=true      # Automatically inject trace IDs into logs
+      - DD_TRACE_ENABLED=true       # Enable APM tracing
+      - DD_AGENT_HOST=datadog       # Points to the Datadog agent container
+      - DD_TRACE_AGENT_PORT=8126    # Port for sending traces
+      - DD_TAGS="team:nobs region:us-east application:megazord owner:tuncay-akbas"  # Custom tags
+    labels:
+      com.datadoghq.tags.env: "dev"
+      com.datadoghq.tags.service: "trex"
+      com.datadoghq.tags.version: "1.0.0"
+    volumes:
+      - ./app.py:/app/app.py
+  datadog:
+    container_name: datadog
+    image: gcr.io/datadoghq/agent:7
+    ports:
+      - "8126:8126"
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=datadoghq.com                       # Determines datadog instance to send data to (e.g change to datadoghq.eu for EU1)
+      - DD_APM_ENABLED=true
+      - DD_LOGS_ENABLED=true
+      - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true   # Collect all container logs
+      - DD_APM_NON_LOCAL_TRAFFIC=true               # Allow APM from other containers
+      - DD_CONTAINER_EXCLUDE_LOGS=""                # Don't exclude any container logs
+      - DD_AGENT_HOST=dd-agent                      # allows web container to forward traces to agent
+    volumes:
+     - /var/run/docker.sock:/var/run/docker.sock
+     - /proc/:/host/proc/:ro
+     - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
